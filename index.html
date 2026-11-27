@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AVON 雅芳 C12 早鳥優惠與高 CP 值買法試算 Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8f6f9;
+      color: #1f1b24;
+    }
+    .avon-gradient {
+      background: linear-gradient(135deg, #c8105e 0%, #8b1c62 55%, #4b1d52 100%);
+    }
+    .gold-badge {
+      background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+      color: #4a1c00;
+    }
+    .card-hover {
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px -8px rgba(200, 16, 94, 0.16);
+    }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+
+  <!-- Top Header -->
+  <header class="avon-gradient text-white shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-xs font-bold tracking-wider mb-2">
+            <span>AVON 雅芳 C12 檔期專屬</span>
+            <span>•</span>
+            <span>精準會員價 &amp; 湊單攻略儀表板</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-black tracking-tight">
+            C12 早鳥優惠與高 CP 值買法試算 Dashboard
+          </h1>
+          <p class="text-pink-100 text-sm mt-1">
+            計價順序：優惠價先打早鳥折數 → 扣滿萬現折 → 打會員折數 → 加上淨價（最後一步四捨五入）
+          </p>
+        </div>
+
+        <!-- Early Bird Toggle -->
+        <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center gap-3">
+          <div>
+            <div class="text-xs text-pink-200 font-medium">目前計價檔期模式</div>
+            <div id="periodLabel" class="font-bold text-base text-amber-300">★ 早鳥期間 (12/1–12/16)</div>
+          </div>
+          <button id="toggleEarlyBirdBtn" onclick="toggleEarlyBird()"
+            class="px-4 py-2 rounded-xl font-bold text-sm bg-amber-400 text-slate-900 hover:bg-amber-300 transition shadow">
+            切換為一般期間 (12/17後)
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 space-y-8">
+
+    <!-- Quick Navigation Tabs -->
+    <div class="flex flex-wrap gap-2 border-b border-pink-200/70 pb-3">
+      <a href="#calculator-section" class="px-4 py-2 rounded-xl bg-pink-600 text-white font-bold text-sm shadow-sm">1. 互動湊單試算機</a>
+      <a href="#ppt-combos-section" class="px-4 py-2 rounded-xl bg-white text-pink-800 border border-pink-200 hover:bg-pink-50 font-bold text-sm">2. PPT 六大官方組合早鳥對照</a>
+      <a href="#secret-tips-section" class="px-4 py-2 rounded-xl bg-white text-pink-800 border border-pink-200 hover:bg-pink-50 font-bold text-sm">3. 四大隱藏省錢秘技</a>
+      <a href="#charts-section" class="px-4 py-2 rounded-xl bg-white text-pink-800 border border-pink-200 hover:bg-pink-50 font-bold text-sm">4. 折扣跳水與單價分析圖</a>
+    </div>
+
+    <!-- Section 1: Interactive Calculator -->
+    <section id="calculator-section" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Left: Product Selector -->
+      <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-pink-100 p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-lg sm:text-xl font-black text-slate-800">🛒 自由選購與數量調整</h2>
+            <p class="text-xs text-slate-500 mt-0.5">體驗淨價商品每人限購 1 次；系統已內建 C12 全品項優惠價與淨價規則</p>
+          </div>
+          <button onclick="resetCart()" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600">
+            清空歸零
+          </button>
+        </div>
+
+        <div class="space-y-3" id="productList"></div>
+
+        <!-- Warning Banner if Net Item > 1 -->
+        <div id="netLimitWarning" class="hidden mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-start gap-2.5">
+          <span class="text-base">⚠️</span>
+          <div>
+            <span class="font-bold">體驗淨價「1人1次機會」提醒：</span>
+            同一張會員帳號每項體驗淨價僅限購 1 件，第 2 件起請改選上方對應的「優惠價」品項（可享早鳥與會員雙重折扣）。
+          </div>
+        </div>
+
+        <!-- Rule Reference Accordion -->
+        <div class="mt-5 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div class="bg-pink-50/70 rounded-xl p-3">
+            <div class="font-bold text-pink-900 mb-1">📌 會員折扣級距（看折扣前顧客價）</div>
+            <ul class="space-y-0.5 text-slate-700">
+              <li>• 未滿 $2,000：<strong>85 折</strong></li>
+              <li>• 滿 $2,000 以上：<strong>75 折</strong></li>
+              <li>• 滿 $10,000 以上：<strong>7 折</strong></li>
+              <li>• 滿 $15,000 以上：<strong>68 折</strong></li>
+            </ul>
+          </div>
+          <div class="bg-purple-50/70 rounded-xl p-3">
+            <div class="font-bold text-purple-900 mb-1">⚡ C12 早鳥折扣（12/1–12/16）</div>
+            <ul class="space-y-0.5 text-slate-700">
+              <li>• $2,200–$5,499：再享 <strong>96 折</strong></li>
+              <li>• $5,500–$9,999：再享 <strong>94 折</strong></li>
+              <li>• $10,000 以上：再享 <strong>92 折</strong></li>
+              <li>• 淨價品項計入顧客價門檻，本身不打折</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Live Calculation & Smart Recommendation -->
+      <div class="lg:col-span-5 space-y-5">
+
+        <!-- Main Result Card -->
+        <div class="bg-white rounded-2xl shadow-md border-2 border-pink-500/30 p-5 sm:p-6">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-pink-600">即時結帳試算結果</span>
+            <span id="activeBadges" class="flex flex-wrap gap-1.5"></span>
+          </div>
+
+          <div class="mt-3 flex items-baseline justify-between border-b border-slate-100 pb-4">
+            <div>
+              <div class="text-xs text-slate-500">會員最終實付金額</div>
+              <div class="text-4xl font-black text-pink-600 mt-0.5" id="finalPayDisplay">$0</div>
+            </div>
+            <div class="text-right">
+              <div class="text-xs text-slate-500">共省下金額</div>
+              <div class="text-xl font-extrabold text-emerald-600 mt-0.5" id="savedAmountDisplay">$0</div>
+              <div class="text-[11px] text-slate-400" id="effectiveDiscountDisplay">相當於顧客價 -- 折</div>
+            </div>
+          </div>
+
+          <!-- Breakdown -->
+          <div class="mt-4 space-y-2 text-xs text-slate-600">
+            <div class="flex justify-between">
+              <span>折扣前顧客價總額 (T = P + N)</span>
+              <span class="font-bold text-slate-800" id="totalCustomerPriceDisplay">$0</span>
+            </div>
+            <div class="flex justify-between">
+              <span>• 可打折優惠價小計 (P)</span>
+              <span class="font-medium text-slate-700" id="promoSubtotalDisplay">$0</span>
+            </div>
+            <div class="flex justify-between">
+              <span>• 不打折體驗淨價小計 (N)</span>
+              <span class="font-medium text-slate-700" id="netSubtotalDisplay">$0</span>
+            </div>
+            <div class="flex justify-between text-pink-700 font-medium">
+              <span>• SOD 滿萬現折優惠 (M)</span>
+              <span id="instantDiscountDisplay">-$0</span>
+            </div>
+            <div id="earlyBirdCompareRow" class="flex justify-between bg-amber-50 px-2.5 py-1.5 rounded-lg text-amber-900 font-bold">
+              <span>★ 早鳥期間比 12/17 後多省</span>
+              <span id="earlyBirdExtraSaveDisplay">$0</span>
+            </div>
+          </div>
+
+          <!-- Formula Box -->
+          <div class="mt-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 font-mono break-all" id="formulaBox">
+            算式：請先選擇商品數量
+          </div>
+
+          <!-- Copy to LINE Button -->
+          <div class="mt-4 flex items-center gap-2">
+            <button onclick="copySummaryToClipboard()" id="copyLineBtn"
+              class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
+              <span>📋 一鍵複製明細傳送給 LINE 好友 / 團隊</span>
+            </button>
+          </div>
+          <div id="copyFeedback" class="hidden text-center text-xs font-bold text-emerald-700 mt-1.5">
+            ✅ 已複製完整明細與贈品清單！可直接貼到 LINE 對話框
+          </div>
+        </div>
+
+        <!-- Smart Nudge / Threshold Progress -->
+        <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5">
+          <h3 class="font-black text-slate-800 text-sm mb-3">🎯 門檻進度與智慧湊單建議</h3>
+
+          <!-- Tier Progress -->
+          <div class="space-y-3 text-xs">
+            <div>
+              <div class="flex justify-between font-bold mb-1">
+                <span class="text-slate-700">折扣跳級進度 ($2k → $2.2k → $5.5k → $10k → $15k)</span>
+                <span class="text-pink-600" id="nextTierLabel">距離下一級還差 $2,000</span>
+              </div>
+              <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                <div id="tierProgressBar" class="bg-pink-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between font-bold mb-1">
+                <span class="text-slate-700">SOD 滿額禮進度 ($5k / $10k / $20k / $32k水洗被 / $40k)</span>
+                <span class="text-purple-700" id="nextGiftLabel">SOD 累計 $0</span>
+              </div>
+              <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                <div id="giftProgressBar" class="bg-purple-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dynamic Smart Advice -->
+          <div id="smartAdviceBox" class="mt-4 p-3.5 rounded-xl bg-gradient-to-r from-pink-50 to-amber-50 border border-pink-200 text-xs text-slate-800 leading-relaxed">
+            💡 點選左側商品或下方組合卡片，系統會自動幫你檢查是否有「再加一點反而更便宜或免費多拿大禮」的黃金湊單點！
+          </div>
+
+          <!-- Earned Gifts List -->
+          <div class="mt-4">
+            <div class="text-xs font-bold text-slate-700 mb-1.5">🎁 目前訂單可獲得免費好禮：</div>
+            <div id="earnedGiftsContainer" class="flex flex-wrap gap-1.5 text-xs">
+              <span class="text-slate-400">尚未達贈品門檻</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Section 2: PPT 6 Official Combos Comparison -->
+    <section id="ppt-combos-section" class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-5 gap-2">
+        <div>
+          <span class="text-xs font-bold text-pink-600">原 PPT 組合一鍵帶入試算</span>
+          <h2 class="text-xl font-black text-slate-800">📊 C12 官方六大組合：原 PPT 價 vs. 早鳥實付對照</h2>
+          <p class="text-xs text-slate-500 mt-0.5">點擊任一組合卡片的「帶入計算機」，即可微調數量或測試加購品項</p>
+        </div>
+        <div class="text-xs text-slate-500">
+          *皆已依「早鳥折數 → 滿萬現折 → 會員折數 → 淨價」規則精算
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="pptComboCards"></div>
+    </section>
+
+    <!-- Section 3: Secret High-CP Value Strategies -->
+    <section id="secret-tips-section" class="space-y-4">
+      <div>
+        <span class="text-xs font-bold text-amber-600">業務與團購主必收攻略</span>
+        <h2 class="text-xl font-black text-slate-800">💎 C12 四大隱藏省錢秘技（如何買最划算）</h2>
+        <p class="text-xs text-slate-500 mt-0.5">利用「淨價計入顧客價門檻」與「跨越萬元/兩萬/三萬二黃金門檻」的槓桿效應</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="secretStrategyCards"></div>
+    </section>
+
+    <!-- Section 4: Visual Charts -->
+    <section id="charts-section" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 sm:p-6">
+        <h3 class="font-black text-slate-800 text-base mb-1">📈 六大組合：原 PPT 實付 vs. 早鳥實付金額對比</h3>
+        <p class="text-xs text-slate-500 mb-4">早鳥期間（12/1–12/16）最高單筆再省 $2,007 元</p>
+        <div class="h-72">
+          <canvas id="comboCompareChart"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-pink-100 p-5 sm:p-6">
+        <h3 class="font-black text-slate-800 text-base mb-1">📉 SOD 青春飲（含精進飲首盒）購買盒數 vs. 平均單盒成本</h3>
+        <p class="text-xs text-slate-500 mb-4">觀察在「3盒(破萬)」、「6盒(破2萬)」、「9盒(破3.2萬水洗被)」的價格跳水甜蜜點</p>
+        <div class="h-72">
+          <canvas id="unitCostChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 text-center text-xs text-slate-400">
+    實際金額以雅芳系統結帳為準，尾數可能有 ±1 元差異。C12 早鳥活動期間：12/1–12/16；黑鑽霜買2送1與SOD滿額禮期間：12/1–12/31。
+  </footer>
+
+  <script>
+    // Product Catalog Data
+    const PRODUCTS = [
+      {
+        id: 'sod_youth_net',
+        code: '#69111',
+        name: '康采 SODlike 青春飲（體驗淨價）',
+        spec: '50ml×30瓶/盒｜限購1次',
+        category: 'SOD',
+        type: 'net',
+        price: 2445,
+        origPrice: 5320
+      },
+      {
+        id: 'sod_youth_promo',
+        code: '#60949',
+        name: '康采 SODlike 青春飲（優惠價）',
+        spec: '50ml×30瓶/盒｜可享雙重折扣',
+        category: 'SOD',
+        type: 'promo',
+        price: 4100,
+        origPrice: 5320
+      },
+      {
+        id: 'sod_mega_net',
+        code: '#69200',
+        name: '康采 SODlike 精進飲（體驗淨價）',
+        spec: '20ml×30包/盒｜限購1次',
+        category: 'SOD',
+        type: 'net',
+        price: 1744,
+        origPrice: 3650
+      },
+      {
+        id: 'sod_mega_promo',
+        code: '#60444',
+        name: '康采 SODlike 精進飲（優惠價）',
+        spec: '20ml×30包/盒｜可享雙重折扣',
+        category: 'SOD',
+        type: 'promo',
+        price: 2850,
+        origPrice: 3650
+      },
+      {
+        id: 'sod_guard_promo',
+        code: '#66222',
+        name: '康采極緻青春飲150萬EX減糖（御守版）',
+        spec: '25ml×15包/盒｜效期2027/8/24',
+        category: 'SOD',
+        type: 'promo',
+        price: 3850,
+        origPrice: 4815
+      },
+      {
+        id: 'cream_net',
+        code: '#70566',
+        name: '新活黑鑽珍珠抗老霜（體驗淨價）',
+        spec: '50ml｜限購1次',
+        category: 'CREAM',
+        type: 'net',
+        price: 1540,
+        origPrice: 2588
+      },
+      {
+        id: 'cream_promo',
+        code: '#04567',
+        name: '新活黑鑽珍珠抗老霜（優惠價）',
+        spec: '50ml｜可享雙重折扣',
+        category: 'CREAM',
+        type: 'promo',
+        price: 2200,
+        origPrice: 2588
+      }
+    ];
+
+    // Official PPT 6 Combos
+    const PPT_COMBOS = [
+      {
+        id: 'ppt1',
+        page: 'PPT 第 2 頁',
+        title: '3個月精進續航，專注衝刺組',
+        desc: '精進飲 4 盒（1 淨價 #69200 + 3 優惠價 #60444）',
+        cart: { sod_mega_net: 1, sod_mega_promo: 3 },
+        pptPrice: 7379,
+        earlyPrice: 6900,
+        gifts: ['纖盈黑咖啡 1 盒', '滿萬現折 $500']
+      },
+      {
+        id: 'ppt2',
+        page: 'PPT 第 3 頁',
+        title: '守護青春～3個月超值防護組',
+        desc: '青春飲 3 盒（1 淨價 #69111 + 2 優惠價 #60949）',
+        cart: { sod_youth_net: 1, sod_youth_promo: 2 },
+        pptPrice: 7835,
+        earlyPrice: 7376,
+        gifts: ['纖盈黑咖啡 1 盒', '滿萬現折 $500']
+      },
+      {
+        id: 'ppt3',
+        page: 'PPT 第 4 頁',
+        title: '全家守護組（淨價+好禮一起拿）',
+        desc: '青春飲 5 盒（1淨價+4優惠）+ 精進飲 1 盒（淨價）',
+        cart: { sod_youth_net: 1, sod_youth_promo: 4, sod_mega_net: 1 },
+        pptPrice: 14661,
+        earlyPrice: 13769,
+        gifts: ['纖盈黑咖啡 1 盒', '滿2萬現折 $1,000', '150萬御守版 1 盒']
+      },
+      {
+        id: 'ppt4',
+        page: 'PPT 第 5 頁',
+        title: '全家冬季防護組（水洗被帶回家）',
+        desc: '青春飲 8 盒（1淨價+7優惠）+ 精進飲 1 盒（淨價）',
+        cart: { sod_youth_net: 1, sod_youth_promo: 7, sod_mega_net: 1 },
+        pptPrice: 22685,
+        earlyPrice: 21124,
+        gifts: ['纖盈黑咖啡 1 盒', '滿3萬現折 $1,500', '150萬御守版 1 盒', '石墨烯科技水洗被 1 條']
+      },
+      {
+        id: 'ppt5',
+        page: 'PPT 第 6 頁',
+        title: '團購超值組（5重好禮全拿滿）',
+        desc: '青春飲 10 盒（1淨價+9優惠）+ 精進飲 1 盒（淨價）',
+        cart: { sod_youth_net: 1, sod_youth_promo: 9, sod_mega_net: 1 },
+        pptPrice: 27921,
+        earlyPrice: 25914,
+        gifts: ['纖盈黑咖啡 1 盒', '滿4萬現折 $2,000', '150萬御守版 1 盒', '石墨烯科技水洗被 1 條', '200萬EX減糖版 1 盒']
+      },
+      {
+        id: 'ppt6',
+        page: 'PPT 第 8 頁',
+        title: '新活黑鑽珍珠抗老霜 2 瓶組',
+        desc: '黑鑽抗老霜 2 瓶（1 淨價 #70566 + 1 優惠價 #04567）',
+        cart: { cream_net: 1, cream_promo: 1 },
+        pptPrice: 3190,
+        earlyPrice: 3124,
+        gifts: ['超能穩膚霜10g ×2', '柔膚露110ml(2選1)', '築夢女香或日霜(2選1)']
+      }
+    ];
+
+    // 4 Secret High-CP Value Strategies
+    const SECRET_STRATEGIES = [
+      {
+        badge: '秘技 1｜跨萬甜蜜點',
+        title: '黑鑽霜 2 瓶 + 青春飲 2 盒（雙淨價槓桿破萬組）',
+        desc: '利用黑鑽淨價($1,540)+優惠價($2,200) 搭配青春飲淨價($2,445)+優惠價($4,100)，顧客價剛好 $10,285 跨過萬元大關！直接解鎖「早鳥 92 折 + 會員 7 折」，同時拿滿黑鑽霜 3 重正貨贈品與黑咖啡！',
+        cart: { cream_net: 1, cream_promo: 1, sod_youth_net: 1, sod_youth_promo: 1 },
+        highlight: '總價僅 $7,892，一次抱走保養+保健+4樣正貨贈品'
+      },
+      {
+        badge: '秘技 2｜小資體驗破五千',
+        title: 'SOD 雙星體驗淨價 + 1 盒精進飲（門檻跳級組）',
+        desc: '單買青春飲淨價($2,445) + 精進飲淨價($1,744) 只有 $4,189（僅早鳥96折、差$811沒黑咖啡）。只要再加 1 盒精進飲優惠價($2,850)，顧客價變 $7,039，早鳥立刻跳 94 折還多拿 1 盒纖盈黑咖啡！',
+        cart: { sod_youth_net: 1, sod_mega_net: 1, sod_mega_promo: 1 },
+        highlight: '實付 $6,198 拿 3 大盒 SOD + 免費黑咖啡 1 盒'
+      },
+      {
+        badge: '秘技 3｜水洗被精準達標',
+        title: '精進飲 11 盒 + 青春飲 1 淨價（低門檻搶水洗被）',
+        desc: '想拿「滿 $32,000 石墨烯科技水洗被」不一定要全買高單價青春飲！用 1 盒青春飲淨價($2,445) + 1 盒精進飲淨價($1,744) + 10 盒精進飲優惠價($28,500)，顧客價 $32,689 精準達標，總花費比青春飲組更低！',
+        cart: { sod_youth_net: 1, sod_mega_net: 1, sod_mega_promo: 10 },
+        highlight: '實付 $20,992 帶走 12 盒 SOD + 4 重豪華大禮'
+      },
+      {
+        badge: '秘技 4｜黑鑽霜 3 瓶囤貨',
+        title: '黑鑽珍珠抗老霜 3 瓶（1 淨價 + 2 優惠價）',
+        desc: '單買 2 瓶顧客價 $3,740（早鳥 96 折）；第 3 瓶加購優惠價($2,200) 後顧客價達 $5,940，早鳥直接從 96 折跳級為「94 折」，第 3 瓶等效只要 $1,445（比體驗淨價 $1,540 還便宜！）',
+        cart: { cream_net: 1, cream_promo: 2 },
+        highlight: '第 3 瓶平均只要 $1,445，比體驗淨價更低！'
+      }
+    ];
+
+    let isEarlyBird = true;
+    let cart = {
+      sod_youth_net: 1,
+      sod_youth_promo: 2,
+      sod_mega_net: 0,
+      sod_mega_promo: 0,
+      sod_guard_promo: 0,
+      cream_net: 0,
+      cream_promo: 0
+    };
+
+    function toggleEarlyBird() {
+      isEarlyBird = !isEarlyBird;
+      const label = document.getElementById('periodLabel');
+      const btn = document.getElementById('toggleEarlyBirdBtn');
+      if (isEarlyBird) {
+        label.textContent = '★ 早鳥期間 (12/1–12/16)';
+        label.className = 'font-bold text-base text-amber-300';
+        btn.textContent = '切換為一般期間 (12/17後)';
+        btn.className = 'px-4 py-2 rounded-xl font-bold text-sm bg-amber-400 text-slate-900 hover:bg-amber-300 transition shadow';
+      } else {
+        label.textContent = '一般期間 (12/17–12/31)';
+        label.className = 'font-bold text-base text-pink-200';
+        btn.textContent = '切換回早鳥期間 (12/1–12/16)';
+        btn.className = 'px-4 py-2 rounded-xl font-bold text-sm bg-white text-pink-800 hover:bg-pink-50 transition shadow';
+      }
+      recalculate();
+    }
+
+    function renderProductList() {
+      const container = document.getElementById('productList');
+      container.innerHTML = PRODUCTS.map(p => {
+        const isNet = p.type === 'net';
+        const badgeHtml = isNet
+          ? `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800">淨價 (不打折/計門檻)</span>`
+          : `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-pink-100 text-pink-800">優惠價 (享早鳥+會員折)</span>`;
+
+        return `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border ${isNet ? 'border-amber-200/80 bg-amber-50/20' : 'border-slate-200/80 bg-white'}">
+            <div class="flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs font-mono font-bold text-slate-400">${p.code}</span>
+                <span class="font-bold text-sm text-slate-800">${p.name}</span>
+                ${badgeHtml}
+              </div>
+              <div class="text-xs text-slate-500 mt-1 flex items-center gap-3">
+                <span>${p.spec}</span>
+                <span class="line-through text-slate-400">原價 $${p.origPrice.toLocaleString()}</span>
+                <span class="font-extrabold text-pink-700 text-sm">$${p.price.toLocaleString()}</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 self-end sm:self-center">
+              <button onclick="updateQty('${p.id}', -1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-black text-slate-700">−</button>
+              <input type="number" min="0" max="99" id="qty_${p.id}" value="${cart[p.id] || 0}"
+                onchange="setQty('${p.id}', this.value)"
+                class="w-14 h-8 text-center font-bold text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-pink-500" />
+              <button onclick="updateQty('${p.id}', 1)" class="w-8 h-8 rounded-lg bg-pink-100 hover:bg-pink-200 font-black text-pink-700">+</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateQty(id, delta) {
+      const next = Math.max(0, (cart[id] || 0) + delta);
+      cart[id] = next;
+      document.getElementById(`qty_${id}`).value = next;
+      recalculate();
+    }
+
+    function setQty(id, val) {
+      const parsed = Math.max(0, parseInt(val, 10) || 0);
+      cart[id] = parsed;
+      document.getElementById(`qty_${id}`).value = parsed;
+      recalculate();
+    }
+
+    function resetCart() {
+      PRODUCTS.forEach(p => {
+        cart[p.id] = 0;
+        const el = document.getElementById(`qty_${p.id}`);
+        if (el) el.value = 0;
+      });
+      recalculate();
+    }
+
+    function applyPresetCart(presetObj) {
+      PRODUCTS.forEach(p => {
+        cart[p.id] = presetObj[p.id] || 0;
+        const el = document.getElementById(`qty_${p.id}`);
+        if (el) el.value = cart[p.id];
+      });
+      recalculate();
+      document.getElementById('calculator-section').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // Core AVON Calculation Engine
+    function computeOrder(cartObj, earlyBirdFlag) {
+      let P = 0; // Promo items total
+      let N = 0; // Net items total
+      let sodTotal = 0;
+      let creamQty = 0;
+      let creamTotal = 0;
+      let hasNetExceed = false;
+
+      PRODUCTS.forEach(p => {
+        const q = cartObj[p.id] || 0;
+        if (q > 0) {
+          const sub = p.price * q;
+          if (p.type === 'promo') P += sub;
+          else {
+            N += sub;
+            if (q > 1) hasNetExceed = true;
+          }
+          if (p.category === 'SOD') sodTotal += sub;
+          if (p.category === 'CREAM') {
+            creamQty += q;
+            creamTotal += sub;
+          }
+        }
+      });
+
+      const T = P + N;
+
+      // Member discount rate r
+      let r = 0.85;
+      let memberLabel = '85折';
+      if (T >= 15000) { r = 0.68; memberLabel = '68折'; }
+      else if (T >= 10000) { r = 0.70; memberLabel = '7折'; }
+      else if (T >= 2000) { r = 0.75; memberLabel = '75折'; }
+
+      // Early bird rate c
+      let c = 1.0;
+      let earlyLabel = '無早鳥';
+      if (earlyBirdFlag) {
+        if (T >= 10000) { c = 0.92; earlyLabel = '早鳥92折'; }
+        else if (T >= 5500) { c = 0.94; earlyLabel = '早鳥94折'; }
+        else if (T >= 2200) { c = 0.96; earlyLabel = '早鳥96折'; }
+      }
+
+      // SOD Instant discount M: $500 per $10,000 of SOD customer price
+      const instantCount = Math.floor(sodTotal / 10000);
+      const M = instantCount * 500;
+
+      // Final payable = round((P * c - M) * r + N)
+      // Note: if P === 0, no promo discount applies
+      const discountedPromo = P > 0 ? Math.max(0, P * c - M) * r : 0;
+      const finalPay = T === 0 ? 0 : Math.round(discountedPromo + N);
+
+      // Compare without early bird
+      const noEbPromo = P > 0 ? Math.max(0, P * 1.0 - M) * r : 0;
+      const noEbPay = T === 0 ? 0 : Math.round(noEbPromo + N);
+      const earlyExtraSave = Math.max(0, noEbPay - finalPay);
+
+      // Gifts calculation
+      const gifts = [];
+      if (sodTotal >= 5000) gifts.push('纖盈黑咖啡 1 盒');
+      if (M > 0) gifts.push(`SOD 滿萬現折 $${M.toLocaleString()}`);
+      if (sodTotal >= 20000) gifts.push('康采極緻青春飲150萬EX(御守版) 1 盒');
+      if (sodTotal >= 32000) gifts.push('【Betrise】石墨烯科技水洗被 1 條');
+      if (sodTotal >= 40000) gifts.push('SOD 200萬活性EX減糖版 1 盒');
+
+      if (creamQty >= 1) gifts.push(`超能穩膚霜 10g ×${creamQty}`);
+      if (creamTotal >= 2500) gifts.push('柔膚露 110ml (極耀美白/海洋元素 2選1)');
+      if (creamQty >= 2) gifts.push('逐夢經典女香 或 超能穩膚日霜SPF15 (2選1)');
+
+      return {
+        P, N, T, r, c, M,
+        memberLabel, earlyLabel,
+        finalPay, noEbPay, earlyExtraSave,
+        saved: Math.max(0, T - finalPay),
+        sodTotal, creamQty, creamTotal,
+        gifts, hasNetExceed
+      };
+    }
+
+    function recalculate() {
+      const res = computeOrder(cart, isEarlyBird);
+
+      // Net limit warning
+      document.getElementById('netLimitWarning').classList.toggle('hidden', !res.hasNetExceed);
+
+      // Badges
+      const badges = [];
+      if (res.T > 0) {
+        if (isEarlyBird && res.c < 1) {
+          badges.push(`<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">${res.earlyLabel}</span>`);
+        }
+        badges.push(`<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-pink-100 text-pink-800">會員${res.memberLabel}</span>`);
+      }
+      document.getElementById('activeBadges').innerHTML = badges.join('');
+
+      // Numbers
+      document.getElementById('finalPayDisplay').textContent = `$${res.finalPay.toLocaleString()}`;
+      document.getElementById('savedAmountDisplay').textContent = `$${res.saved.toLocaleString()}`;
+      document.getElementById('effectiveDiscountDisplay').textContent = res.T > 0
+        ? `相當於顧客價 ${(res.finalPay / res.T * 10).toFixed(1)} 折`
+        : '相當於顧客價 -- 折';
+
+      document.getElementById('totalCustomerPriceDisplay').textContent = `$${res.T.toLocaleString()}`;
+      document.getElementById('promoSubtotalDisplay').textContent = `$${res.P.toLocaleString()}`;
+      document.getElementById('netSubtotalDisplay').textContent = `$${res.N.toLocaleString()}`;
+      document.getElementById('instantDiscountDisplay').textContent = `-$${res.M.toLocaleString()}`;
+
+      const ebRow = document.getElementById('earlyBirdCompareRow');
+      ebRow.classList.toggle('hidden', !isEarlyBird);
+      document.getElementById('earlyBirdExtraSaveDisplay').textContent = `$${res.earlyExtraSave.toLocaleString()}`;
+
+      // Formula display
+      if (res.T === 0) {
+        document.getElementById('formulaBox').textContent = '算式：請先選擇商品數量';
+      } else {
+        document.getElementById('formulaBox').textContent =
+          `算式：($${res.P.toLocaleString()} × ${res.c} − $${res.M.toLocaleString()}) × ${res.r} + $${res.N.toLocaleString()} = $${res.finalPay.toLocaleString()}`;
+      }
+
+      // Gifts
+      const giftContainer = document.getElementById('earnedGiftsContainer');
+      if (res.gifts.length === 0) {
+        giftContainer.innerHTML = `<span class="text-slate-400">尚未達贈品門檻</span>`;
+      } else {
+        giftContainer.innerHTML = res.gifts.map(g =>
+          `<span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">🎁 ${g}</span>`
+        ).join('');
+      }
+
+      // Progress bars
+      const tierThresholds = [2000, 2200, 5500, 10000, 15000];
+      const nextTier = tierThresholds.find(th => res.T < th);
+      if (nextTier) {
+        const diff = nextTier - res.T;
+        const pct = Math.min(100, Math.round((res.T / nextTier) * 100));
+        document.getElementById('nextTierLabel').textContent = `距 $${nextTier.toLocaleString()} 門檻差 $${diff.toLocaleString()}`;
+        document.getElementById('tierProgressBar').style.width = `${pct}%`;
+      } else {
+        document.getElementById('nextTierLabel').textContent = '已達最高折數級距 (92折+68折)！';
+        document.getElementById('tierProgressBar').style.width = '100%';
+      }
+
+      const giftThresholds = [
+        { amt: 5000, label: '$5,000 黑咖啡' },
+        { amt: 10000, label: '$10,000 現折500' },
+        { amt: 20000, label: '$20,000 御守版' },
+        { amt: 32000, label: '$32,000 石墨烯水洗被' },
+        { amt: 40000, label: '$40,000 200萬EX' }
+      ];
+      const nextGift = giftThresholds.find(g => res.sodTotal < g.amt);
+      if (nextGift) {
+        const diff = nextGift.amt - res.sodTotal;
+        const pct = Math.min(100, Math.round((res.sodTotal / nextGift.amt) * 100));
+        document.getElementById('nextGiftLabel').textContent = `距 ${nextGift.label} 差 $${diff.toLocaleString()}`;
+        document.getElementById('giftProgressBar').style.width = `${pct}%`;
+      } else {
+        document.getElementById('nextGiftLabel').textContent = 'SOD 5 重好禮已全數解鎖！';
+        document.getElementById('giftProgressBar').style.width = '100%';
+      }
+
+      // Smart Nudge Advice
+      updateSmartAdvice(res);
+    }
+
+    function updateSmartAdvice(res) {
+      const box = document.getElementById('smartAdviceBox');
+      if (res.T === 0) {
+        box.innerHTML = '💡 點選左側商品或下方組合卡片，系統會自動幫你檢查是否有「再加一點反而更便宜或免費多拿大禮」的黃金湊單點！';
+        return;
+      }
+
+      // Check close to 10,000 (super high value threshold!)
+      if (res.T >= 7500 && res.T < 10000) {
+        const gap = 10000 - res.T;
+        const testCart = { ...cart };
+        // Simulate adding 1 cream_promo ($2,200) or 1 sod_mega_promo ($2,850)
+        const addItem = gap <= 2200 ? { id: 'cream_promo', name: '1瓶黑鑽霜優惠價($2,200)' } : { id: 'sod_mega_promo', name: '1盒精進飲優惠價($2,850)' };
+        testCart[addItem.id] = (testCart[addItem.id] || 0) + 1;
+        const nextRes = computeOrder(testCart, isEarlyBird);
+        const extraPay = nextRes.finalPay - res.finalPay;
+        box.innerHTML = `🔥 <strong>黃金跳級提醒：</strong>目前顧客價 $${res.T.toLocaleString()}，只差 <strong>$${gap.toLocaleString()}</strong> 就滿萬！若多帶 <strong>${addItem.name}</strong>，折扣直接跳級為「92折 + 7折」，<strong>實際只需多付 $${extraPay.toLocaleString()}</strong> 就能把該商品帶回家！`;
+        return;
+      }
+
+      // Check close to 32,000 Graphene Quilt
+      if (res.sodTotal >= 26000 && res.sodTotal < 32000) {
+        const gap = 32000 - res.sodTotal;
+        box.innerHTML = `🛏️ <strong>石墨烯水洗被只差一步：</strong>SOD 累計已達 $${res.sodTotal.toLocaleString()}，再補 <strong>$${gap.toLocaleString()}</strong>（約 1～2 盒 SOD 優惠價），就能免費把限量 <strong>【Betrise】石墨烯科技水洗被</strong> 帶回家！`;
+        return;
+      }
+
+      // Check cream qty == 1
+      if (res.creamQty === 1) {
+        const testCart = { ...cart, cream_promo: (cart.cream_promo || 0) + 1 };
+        const nextRes = computeOrder(testCart, isEarlyBird);
+        const extraPay = nextRes.finalPay - res.finalPay;
+        box.innerHTML = `✨ <strong>黑鑽霜買 2 送好禮提醒：</strong>目前選了 1 瓶黑鑽霜，再加 1 瓶優惠價($2,200)，僅多付 <strong>$${extraPay.toLocaleString()}</strong>，就能再多拿「逐夢女香 或 超能日霜 (2選1)」＋「柔膚露 110ml」！`;
+        return;
+      }
+
+      // Check close to 5,500 (early bird 94% + black coffee 5,000)
+      if (res.T >= 4000 && res.T < 5500) {
+        const gap = 5500 - res.T;
+        box.innerHTML = `☕ <strong>門檻雙喜提醒：</strong>再湊 <strong>$${gap.toLocaleString()}</strong> 顧客價，早鳥折扣將從 96 折跳級為 <strong>94 折</strong>（若全為 SOD 品項滿 $5,000 還免費送纖盈黑咖啡 1 盒）！`;
+        return;
+      }
+
+      box.innerHTML = `✅ <strong>目前組合配置很不錯！</strong>顧客價總額 $${res.T.toLocaleString()}，已套用「${isEarlyBird ? res.earlyLabel + ' + ' : ''}會員${res.memberLabel}」，共現省 <strong>$${res.saved.toLocaleString()}</strong>。`;
+    }
+
+    function copySummaryToClipboard() {
+      const res = computeOrder(cart, isEarlyBird);
+      if (res.T === 0) return;
+
+      const lines = [];
+      lines.push(`【AVON 雅芳 C12 ${isEarlyBird ? '早鳥限定(12/1-12/16)' : '優惠'}試算明細】`);
+      PRODUCTS.forEach(p => {
+        const q = cart[p.id] || 0;
+        if (q > 0) {
+          lines.push(`• ${p.name} × ${q} = $${(p.price * q).toLocaleString()}`);
+        }
+      });
+      lines.push(`------------------------------`);
+      lines.push(`顧客價總額：$${res.T.toLocaleString()}`);
+      lines.push(`適用折扣：${isEarlyBird && res.c < 1 ? res.earlyLabel + ' + ' : ''}會員${res.memberLabel}${res.M > 0 ? ' + 滿萬現折$' + res.M.toLocaleString() : ''}`);
+      lines.push(`👉 會員應付金額：$${res.finalPay.toLocaleString()}（共省 $${res.saved.toLocaleString()}）`);
+      if (res.gifts.length > 0) {
+        lines.push(`🎁 免費獲得好禮：${res.gifts.join('、')}`);
+      }
+      lines.push(`(實際金額以雅芳系統結帳為準)`);
+
+      navigator.clipboard.writeText(lines.join('
+')).then(() => {
+        const fb = document.getElementById('copyFeedback');
+        fb.classList.remove('hidden');
+        setTimeout(() => fb.classList.add('hidden'), 3000);
+      });
+    }
+
+    function renderPPTCombos() {
+      const container = document.getElementById('pptComboCards');
+      container.innerHTML = PPT_COMBOS.map(c => {
+        const diff = c.pptPrice - c.earlyPrice;
+        return `
+          <div class="card-hover rounded-2xl border border-pink-100 bg-gradient-to-b from-white to-pink-50/30 p-4 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-600">${c.page}</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900">早鳥再省 $${diff.toLocaleString()}</span>
+              </div>
+              <h3 class="font-black text-slate-800 text-base">${c.title}</h3>
+              <p class="text-xs text-slate-500 mt-1">${c.desc}</p>
+
+              <div class="mt-3 p-3 rounded-xl bg-white border border-pink-100 flex items-baseline justify-between">
+                <div>
+                  <div class="text-[11px] text-slate-400">原 PPT 實付</div>
+                  <div class="text-sm font-bold text-slate-400 line-through">$${c.pptPrice.toLocaleString()}</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-[11px] font-bold text-pink-600">★ 早鳥實付價</div>
+                  <div class="text-2xl font-black text-pink-600">$${c.earlyPrice.toLocaleString()}</div>
+                </div>
+              </div>
+
+              <div class="mt-2.5 flex flex-wrap gap-1">
+                ${c.gifts.map(g => `<span class="text-[11px] px-2 py-0.5 rounded bg-purple-50 text-purple-800 font-medium">🎁 ${g}</span>`).join('')}
+              </div>
+            </div>
+
+            <button onclick='applyPresetCart(${JSON.stringify(c.cart)})'
+              class="mt-4 w-full py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs transition">
+              一鍵帶入計算機試算 →
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSecretStrategies() {
+      const container = document.getElementById('secretStrategyCards');
+      container.innerHTML = SECRET_STRATEGIES.map(s => {
+        const sim = computeOrder(s.cart, true);
+        return `
+          <div class="card-hover rounded-2xl border border-amber-200/80 bg-white p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="gold-badge px-2.5 py-0.5 rounded-full text-xs font-black">${s.badge}</span>
+                <span class="text-xs font-bold text-emerald-700">早鳥實付 $${sim.finalPay.toLocaleString()}</span>
+              </div>
+              <h3 class="font-black text-slate-800 text-base">${s.title}</h3>
+              <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${s.desc}</p>
+              <div class="mt-3 px-3 py-2 rounded-lg bg-amber-50 text-amber-900 font-bold text-xs">
+                💡 ${s.highlight}
+              </div>
+            </div>
+            <button onclick='applyPresetCart(${JSON.stringify(s.cart)})'
+              class="mt-4 w-full py-2 rounded-xl border border-pink-600 text-pink-700 hover:bg-pink-50 font-bold text-xs transition">
+              套用此攻略到計算機試算
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCharts() {
+      // Chart 1: PPT vs Early Bird
+      const ctx1 = document.getElementById('comboCompareChart').getContext('2d');
+      new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: ['精進4盒組', '青春3盒組', '全家守護6盒', '冬季水洗被9盒', '團購超值11盒', '黑鑽霜2瓶組'],
+          datasets: [
+            {
+              label: '原 PPT 實付價',
+              data: [7379, 7835, 14661, 22685, 27921, 3190],
+              backgroundColor: '#cbd5e1',
+              borderRadius: 6
+            },
+            {
+              label: 'C12 早鳥實付價 (12/1–12/16)',
+              data: [6900, 7376, 13769, 21124, 25914, 3124],
+              backgroundColor: '#c8105e',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top' }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { callback: v => '$' + v.toLocaleString() }
+            }
+          }
+        }
+      });
+
+      // Chart 2: Unit Cost Curve for Youth Drink + 1 Mega Net
+      const boxes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+      const unitCosts = boxes.map(n => {
+        // 1 youth net + (n-1) youth promo
+        const cObj = { sod_youth_net: 1, sod_youth_promo: Math.max(0, n - 1) };
+        const res = computeOrder(cObj, true);
+        return Math.round(res.finalPay / n);
+      });
+
+      const ctx2 = document.getElementById('unitCostChart').getContext('2d');
+      new Chart(ctx2, {
+        type: 'line',
+        data: {
+          labels: boxes.map(n => `買 ${n} 盒`),
+          datasets: [{
+            label: '青春飲平均每盒實付單價（不含贈品價值）',
+            data: unitCosts,
+            borderColor: '#7e22ce',
+            backgroundColor: 'rgba(126, 34, 206, 0.12)',
+            borderWidth: 3,
+            pointBackgroundColor: '#c8105e',
+            pointRadius: 5,
+            fill: true,
+            tension: 0.25
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top' }
+          },
+          scales: {
+            y: {
+              ticks: { callback: v => '$' + v.toLocaleString() }
+            }
+          }
+        }
+      });
+    }
+
+    // Initialize
+    renderProductList();
+    renderPPTCombos();
+    renderSecretStrategies();
+    recalculate();
+    renderCharts();
+  </script>
+</body>
+</html>
